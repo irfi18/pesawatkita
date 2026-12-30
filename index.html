@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jembatan untuk Irfi</title>
+<meta name="claude:search" content="Game petualangan kecil di pulau tropis malam hari. Pemain menggerakkan Fareh, mengumpulkan bunga, merakit pesawat, lalu terbang menemui Irfi.">
+<style>
+:root{color-scheme:dark;--sea:#1c2a57;--card:#fbeccb;--ink:#4a2a1c;--wood:#a86a38;--blue:#3fb3d6}
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden;background:var(--sea);font-family:ui-rounded,"Nunito",system-ui,sans-serif;color:var(--ink)}
+canvas{position:fixed;inset:0;touch-action:none}
+.p{position:fixed;background:var(--card);border:3px solid var(--wood);border-radius:14px;padding:7px 11px;font-weight:700;font-size:13px;box-shadow:0 4px 0 #0005}
+.t{top:calc(10px + env(safe-area-inset-top,0px))}
+#n{left:10px}#jam{right:10px;background:var(--wood);color:#fff;text-align:center}
+#info{left:10px;top:calc(56px + env(safe-area-inset-top,0px));max-width:62%}
+button{font:inherit;font-weight:800;cursor:pointer}
+.r{position:fixed;right:14px;width:50px;height:50px;border-radius:50%;border:3px solid #fff8;background:var(--blue);color:#fff;font-size:22px}
+#snd{top:calc(68px + env(safe-area-inset-top,0px))}#tp{bottom:calc(20px + env(safe-area-inset-bottom,0px));width:auto;padding:0 18px;border-radius:25px;font-size:16px}
+#act{left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:#62b83a;color:#fff;border-color:#2f6b1d;white-space:nowrap}
+#say{left:50%;transform:translateX(-50%);top:22%;width:min(82%,320px);font-size:15px}
+#say b{display:inline-block;background:#e8743b;color:#fff;border-radius:8px;padding:1px 9px;margin-bottom:4px}
+#mid{inset:0;margin:auto;width:min(86%,330px);height:max-content;max-height:80vh;overflow:auto;text-align:center;padding:20px;line-height:1.5}
+#mid button{margin-top:14px;padding:11px 26px;border:0;border-radius:12px;background:#62b83a;color:#fff}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="c"></canvas>
+<div class="p t" id="n"></div><div class="p t" id="jam"></div>
+<div class="p" id="info"></div><div class="p" id="say" hidden></div>
+<button class="r" id="snd" aria-label="Suara">🔇</button>
+<button class="r" id="tp" aria-label="Kembali" hidden>↩ Kembali</button>
+<div class="p" id="bonus" hidden style="left:10px;max-width:70%;bottom:calc(150px + env(safe-area-inset-bottom,0px))"></div>
+<button class="p" id="act" hidden></button>
+<div class="p" id="mid"><h2>Pesawat untuk Irfi</h2><p>Kamu Fareh. Irfi menunggu di seberang. Setiap hari ada 1 bagian pesawat yang tersembunyi. Temukan, lalu serahkan ke Insinyur di tepi utara. Pesawat siap terbang pada 28 Maret 2027.</p><p><small>Geser layar, atau pakai WASD / tombol panah.</small></p><button id="go">Mulai jalan</button></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d'),K=.72,TOTAL=89,END='2027-03-28',KEY='jembatan-irfi-7';
+const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+let day='',last='',clue='',npc=[],heard=0,touch=-1;
+function save(){try{localStorage.setItem(KEY,JSON.stringify({bag,built,last,got,ok}))}catch(e){}}
+const SEMANGAT=['Semangat ya, Fareh!','Kamu hebat hari ini.','Jangan menyerah, ya.','Pelan-pelan saja, pasti sampai.','Aku bangga sama kamu.','Langkahmu makin dekat.','Tetap tersenyum, Fareh.','Usahamu tidak sia-sia.','Kamu lebih kuat dari yang kamu kira.','Hari baru, harapan baru.'];
+const SAYANG=['Irfi pasti rindu kamu.','Kamu disayang sekali, lho.','Cinta yang sabar selalu menemukan jalan.','Jaga kesehatanmu demi dia.','Satu bagian, satu tanda sayang.','Ada hati yang menunggumu di seberang.','Jangan lupa makan dan istirahat.','Rindu kalian akan terbayar.','Doa baik selalu menyertai kalian.','Peluk hangat menantimu di balik awan.','Irfi beruntung punya kamu.'];
+const AWAL=['Selama bintang masih bersinar','Walau jalannya terasa jauh','Saat lelah mulai datang','Di setiap langkah kecilmu','Meski ombak memisahkan','Ketika rindu terasa berat','Sehangat nyala obor ini','Seindah langit malam ini','Sebelum kamu tidur nanti','Kalau hatimu sedang ragu','Sambil angin laut berbisik','Walau hari ini melelahkan','Dengan senyum yang kamu punya','Di bawah daun kelapa','Seiring waktu berjalan','Jika kakimu mulai pegal','Secerah pagi yang akan datang','Selembut pasir di pantai','Meski teka-tekinya sulit','Dari lubuk hati warga pulau','Sejauh apa pun seberang itu','Setiap kali kamu menoleh ke laut','Di antara sibuknya hari','Sampai pesawatmu mengudara'];
+const AKHIR=['ingat ada Irfi yang menyayangimu.','kamu tetap orang yang hebat.','cintamu pasti menemukan jalannya.','jangan lupa menyayangi dirimu sendiri.','percayalah usahamu sangat berarti.','ada doa baik yang menemanimu.','peluk hangat sedang menunggumu.','semangatmu membuat kami bangga.','rindu itu akan segera terobati.','kamu pantas untuk bahagia.','hatimu sudah dekat dengan tujuannya.','tersenyumlah karena kamu disayang.','sabarmu akan berbuah manis.','jaga kesehatanmu demi orang tersayang.','kamu tidak pernah berjuang sendirian.','kasih yang tulus selalu sampai.','teruslah melangkah pelan-pelan.','kebahagiaan kalian layak diperjuangkan.','istirahatlah sejenak lalu bangkit lagi.','keberanianmu sungguh manis sekali.','namamu pasti ada dalam doanya.','besok masih ada harapan baru.','pertemuan itu akan terasa indah.','kami semua ikut menyayangimu.'];
+const kata=u=>AWAL[u%24]+', '+AKHIR[(Math.floor(u/24)+u)%24];
+const kx=x=>600+(x-600)*.9,ky=y=>y>1500?2010+(y-2010)*.9:1000-(1000-y)*.9;
+function daily(){day=today();if(day>=END)built=TOTAL;const Q=[[140,2165,'Di ujung kiri, dekat laut utara, aku berteduh di bawah daun panjang.'],[880,3225,'Cari rumah paling selatan. Aku menunggu di depan pintunya.'],[535,2070,'Sebelum kakimu sampai di hanggar, tengok api di sebelah kiri.'],[1065,2835,'Di tepi timur ada pohon yang selalu melambai. Lihat kakinya.'],[260,2405,'Rumah di barat laut menyalakan lampu. Aku ada di terasnya.'],[780,3005,'Semak berbunga di kanan jalan, di atas rumah selatan, menyimpanku.'],[670,3502,'Satu kelapa berdiri di ujung paling selatan. Temani dia.'],[880,2465,'Rumah di timur laut punya tamu kecil di depan pintu.'],[300,2867,'Di barat jalan ada rimbun merah muda. Intip di bawahnya.'],[145,3475,'Sudut barat daya sunyi, hanya aku dan sebatang kelapa.']];const [ox,oy,q]=Q[Math.max(0,Math.round((Date.parse(day)-Date.parse('2026-12-30'))/864e5))%Q.length],x=kx(ox),y=ky(oy);clue=q;const dn=Math.max(0,Math.round((Date.parse(day)-Date.parse('2026-12-30'))/864e5));
+ let sd=(dn+1)*48611%2147483646+1;const rnd=()=>(sd=sd*48271%2147483647)/2147483647;rnd();rnd();
+ const spots=[[200,2600],[600,2600],[1000,2600],[200,3000],[600,3000],[1000,3000]].map(q=>[rnd(),q]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]);
+ npc=[['Opik','#d9668f'],['Irfan','#e8a23b'],['Aminullah','#8a6bc4'],['Cici','#e5677a'],['Andin','#4f9ad9'],['Putri','#c78bd0'],['Rapli','#f0723c']].map((a,i)=>{const knows=i==dn%7,q=knows?[dn%2?1000:200,2200]:spots[i-(i>dn%7?1:0)],j=dn*7+i;return{name:a[0],col:a[1],knows,x:kx(q[0]),y:ky(q[1]),hx:kx(q[0]),hy:ky(q[1]),a:0,walk:0,chat:day>=END?'Hari ini harinya, Fareh! Pergilah, Irfi menunggumu dengan penuh sayang.':kata(dn*6+i-(i>dn%7?1:0))}});
+ heard=0;touch=-1;
+ flowers=last==day||day>END?[]:[{x,y,got:0}];hud()}
+let W,H,S,run=0,p,bag,built,done,joy=null,keys={},view=0,t=0,sayT=0,hearts=[];
+let flowers;
+const things=[['house',260,2360],['house',880,2420],['house',880,3180],['palm',120,2140],['palm',1080,2800],['palm',120,3460],['palm',640,3500],['bush',600-90,2620],['bush',300,2840],['bush',780,2980],['palm',180,400],['palm',1000,360],['house',300,260],['bush',880,760],['bush',280,800],['torch',555,2060],['torch',645,2060],['torch',555,940],['torch',645,940],['torch',520,2700],['torch',680,3200]];
+for(let i=0;i<46;i++){const top=i>31,x=110+(i*397)%980,y=top?200+(i*211)%750:2100+(i*631)%1370;if(Math.abs(x-600)>90)things.push(['bush',x,y,1])}
+things.forEach(o=>{o[1]=kx(o[1]);o[2]=ky(o[2])});
+function reset(){p={x:600,y:3009,dir:1,walk:0};bag=0;built=0;done=0;fly=0;hearts=[];last='';got=[];ok='';try{const s=JSON.parse(localStorage.getItem(KEY));if(s){bag=s.bag;built=s.built;last=s.last;got=s.got||[];ok=s.ok||''}}catch(e){}daily()}
+function resize(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;c.style.width=W+'px';c.style.height=H+'px';g.setTransform(d,0,0,d,0,0);S=Math.max(.8,Math.min(1.5,W/420))}
+function hud(){$('n').textContent='⚙️ '+bag+' dibawa';$('info').textContent=built<TOTAL?'Pesawat '+built+'/'+TOTAL+(bag?'. Serahkan ke Insinyur.':'. Kembali besok.'):'Pesawat siap! Temui Insinyur.'}
+function say(who,text){$('say').innerHTML='<b>'+who+'</b><br>'+text;$('say').hidden=false;sayT=4}
+let ac,sound=0,beat=0;
+function tone(f,v=.05,d=.5){if(!sound)return;const o=ac.createOscillator(),a=ac.createGain();o.frequency.value=f;a.gain.setValueAtTime(v,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+$('snd').onclick=()=>{ac=ac||new AudioContext();ac.resume();sound^=1;$('snd').textContent=sound?'🔊':'🔇'};
+setInterval(()=>tone([392,440,523,659,587,523][beat++%6],.025,1.2),650);
+let off=0;
+const shift=()=>0;
+let fly=0;
+function walkable(x,y){
+ const land=(x>123&&x<1077&&y>2010&&y<3378)||(x>150&&x<1050&&y>226+shift()&&y<1000+shift());
+ return land&&!things.some(o=>!o[3]&&o[0]!='torch'&&Math.hypot(x-o[1],(y-o[2]-(o[2]<1500?shift():0))*1.3)<(o[0]=='house'?50:18))}
+const E=(x,y,rx,ry,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()};
+const R=(x,y,w,h,col,r=4)=>{g.fillStyle=col;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()};
+const poly=(col,a)=>{g.fillStyle=col;g.beginPath();a.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.fill()};
+function plane(x,y,alt,f,rider){
+ E(x,y+8,80-alt*.15,16,'#0004');const Y=y-30-alt,part=(ok,fn)=>{g.globalAlpha=ok?1:.18;fn();g.globalAlpha=1};
+ part(f>0,()=>R(x-70,Y-18,140,36,'#e8eef7',18));
+ if(rider){E(x+8,Y-30,13,13,'#1b1517');E(x+10,Y-27,9,8,'#f1c29c')}
+ part(f>=.25,()=>poly('#e5534b',[[x-18,Y],[x+22,Y],[x-12,Y+40],[x-36,Y+40]]));
+ part(f>=.5,()=>poly('#e5534b',[[x-68,Y-8],[x-86,Y-46],[x-60,Y-46],[x-40,Y-14]]));
+ part(f>=.75,()=>{E(x+74,Y,6,f>=1&&fly?30*Math.abs(Math.sin(t*25))+4:28,'#555f70');E(x+72,Y,8,8,'#ffc233')});
+ part(f>0,()=>{for(let i=0;i<3;i++)E(x-30+i*20,Y-4,6,6,'#4aa8d8')})}
+function fareh(x,y,dir,walk){
+ const s=Math.sin(walk)*4,SK='#c99068',HA='#17151a',SH='#66694f';
+ E(x,y,19,7,'#0004');R(x-10,y-14+Math.max(0,s),8,14,'#2b2a33');R(x+2,y-14+Math.max(0,-s),8,14,'#2b2a33');
+ R(x-19,y-33,8,13,SH,4);R(x+11,y-33,8,13,SH,4);E(x-15,y-18,3.5,4,SK);E(x+15,y-18,3.5,4,SK);
+ R(x-14,y-35,28,24,SH,9);
+ if(dir>0){E(x-18,y-46,4,5,SK);E(x+18,y-46,4,5,SK);E(x,y-49,18,18,SK);E(x,y-41,16,11,SK);
+  poly(HA,[[x-19,y-47],[x-19,y-62],[x-10,y-70],[x+4,y-73],[x+16,y-68],[x+20,y-58],[x+18,y-47],[x+15,y-58],[x+6,y-61],[x-6,y-59],[x-14,y-58]]);
+  g.lineCap='round';g.strokeStyle='#4a4652';g.lineWidth=1;for(let i=0;i<4;i++){g.beginPath();g.moveTo(x-11+i*6,y-61);g.quadraticCurveTo(x-6+i*6,y-69,x+3+i*4,y-70);g.stroke()}
+  g.strokeStyle=HA;g.lineWidth=2.4;for(const d of [-1,1]){g.beginPath();g.moveTo(x+d*3,y-52);g.quadraticCurveTo(x+d*8,y-55,x+d*12,y-52);g.stroke()}
+  g.lineWidth=1.6;for(const d of [-1,1]){g.beginPath();g.arc(x+d*7,y-46,3,3.5,5.9);g.stroke()}
+  E(x,y-43,3,2,'#b57a55');E(x-11,y-42,3.5,2,'#e0806a66');E(x+11,y-42,3.5,2,'#e0806a66');
+  g.fillStyle='#fff';g.strokeStyle='#8e4438';g.lineWidth=1.3;g.beginPath();g.moveTo(x-8,y-39);g.quadraticCurveTo(x,y-37,x+8,y-39);g.quadraticCurveTo(x,y-28,x-8,y-39);g.fill();g.stroke()}
+ else{E(x-18,y-46,4,5,SK);E(x+18,y-46,4,5,SK);E(x,y-50,19,19,HA);E(x-3,y-64,15,8,HA)}
+ g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('Fareh',x,y-80)}
+function irfi(x,y){
+ const SK='#dcab85',HA='#161417',SH='#bac3ae';
+ E(x,y,17,7,'#0004');R(x-9,y-14,7,14,'#33333d');R(x+2,y-14,7,14,'#33333d');
+ if(!view){R(x-17,y-33,8,13,SH,4);R(x+9,y-33,8,13,SH,4);E(x-14,y-18,3,3.5,SK);E(x+14,y-18,3,3.5,SK)}
+ R(x-12,y-35,24,24,SH,8);g.lineCap='butt';g.strokeStyle='#1d1c20';g.lineWidth=4;g.beginPath();g.moveTo(x+9,y-34);g.lineTo(x-7,y-11);g.stroke();
+ E(x-17,y-46,3.5,5,SK);E(x+17,y-46,3.5,5,SK);E(x,y-49,16.5,18,SK);
+ poly(HA,[[x-18,y-46],[x-18,y-62],[x-10,y-70],[x+5,y-71],[x+16,y-65],[x+18,y-46],[x+14,y-57],[x+9,y-61],[x-5,y-60],[x-14,y-57]]);
+ g.lineCap='round';g.strokeStyle=HA;g.lineWidth=2;for(const d of [-1,1]){g.beginPath();g.moveTo(x+d*3,y-52);g.lineTo(x+d*12,y-53);g.stroke()}
+ E(x-7,y-46,1.8,2,HA);E(x+7,y-46,1.8,2,HA);
+ g.strokeStyle='#111';g.lineWidth=1.6;g.beginPath();g.roundRect(x-13,y-50,11,9,3);g.roundRect(x+2,y-50,11,9,3);g.moveTo(x-2,y-47);g.lineTo(x+2,y-47);g.stroke();
+ E(x,y-41,3,2,'#c48f6b');g.strokeStyle='#8a6a5855';g.lineWidth=1.2;g.beginPath();g.moveTo(x-6,y-38);g.lineTo(x+6,y-38);g.stroke();
+ g.strokeStyle='#a85a55';g.lineWidth=1.8;g.beginPath();g.moveTo(x-5,y-36);g.quadraticCurveTo(x,y-33,x+5,y-36);g.stroke();
+ g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText('Irfi',x,y-77)}
+function anime(x,y,dir,walk,me){
+ const w=Math.sin(walk)*4,SK=me?'#e9bd97':'#dcab85',HA='#201c2b',C=me?'#4a78c2':'#bac3ae',A=me?'#f0b64a':'#d9687c';
+ E(x,y,19,7,'#0004');
+ for(const [d,k] of [[-9,w],[2,-w]]){const up=Math.max(0,k);R(x+d,y-17+up,7,11,'#35344a',3);R(x+d-1,y-9+up,9,9,'#7a4a32',3)}
+ if(dir>0)poly(A,[[x-12,y-34],[x+12,y-34],[x+21+w,y-10],[x-21+w,y-10]]);
+ if(!view){for(const d of [-1,1]){R(x+d*14-4,y-33,8,12,C,4);E(x+d*14,y-19,3.2,3.5,SK)}}
+ poly(C,[[x-11,y-35],[x+11,y-35],[x+15,y-14],[x-15,y-14]]);R(x-13,y-22,26,4,'#7a4a32',2);E(x,y-20,3,3,'#ffd86b');
+ if(dir<=0)poly(A,[[x-13,y-35],[x+13,y-35],[x+19-w,y-9],[x-19-w,y-9]]);
+ E(x,y-50,21,21,HA);
+ if(dir>0){E(x,y-47,16,16,SK);
+  const shut=t%3<.13;
+  for(const d of [-1,1]){const ex=x+d*7;if(shut){R(ex-4,y-46,8,1.6,HA,0)}else{E(ex,y-46,4.2,5.6,'#fff');E(ex,y-45.3,3.3,4.7,me?'#6b3f26':'#3d2b4a');E(ex,y-44.6,1.8,2.6,'#120d14');E(ex+1.2,y-48,1.4,1.6,'#fff')}R(ex-4.5,y-53,9,1.8,HA,1)}
+  if(!me){g.strokeStyle='#18151c';g.lineWidth=1.2;g.beginPath();g.roundRect(x-13,y-52,12,12,4);g.roundRect(x+1,y-52,12,12,4);g.stroke()}
+  E(x-11,y-39,3,1.6,'#f0808066');E(x+11,y-39,3,1.6,'#f0808066');
+  g.strokeStyle='#8e3f3f';g.lineWidth=1.5;g.beginPath();g.arc(x,y-39,3.5,.35,2.8);g.stroke();
+  poly(HA,[[x-19,y-48],[x-18,y-64],[x-6,y-72],[x+9,y-71],[x+19,y-61],[x+19,y-47],[x+14,y-55],[x+12,y-48],[x+7,y-58],[x+2,y-51],[x-2,y-60],[x-9,y-53],[x-12,y-59],[x-15,y-49]])}
+ poly(HA,[[x-4,y-69],[x+3,y-80],[x+4,y-71],[x+13,y-76],[x+9,y-68]]);
+ g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText(me?'Fareh':'Irfi',x,y-84)}
+function chibi(x,y,shirt,glasses,dir,walk,name){
+ const s=Math.sin(walk)*4,fem=['Cici','Andin','Putri'].includes(name);
+ E(x,y,17,7,'#0004');R(x-9,y-14+Math.max(0,s),7,14,'#26253a');R(x+2,y-14+Math.max(0,-s),7,14,'#26253a');
+ if(fem)E(x,y-40,23,25,'#2a1a14');
+ R(x-12,y-34,24,23,shirt,8);if(fem)poly(shirt,[[x-10,y-24],[x+10,y-24],[x+18,y-8],[x-18,y-8]]);E(x,y-48,19,18,'#1b1517');
+ if(dir>0){E(x,y-44,14,12,'#f1c29c');E(x-5,y-44,2,3,'#222');E(x+5,y-44,2,3,'#222');E(x-4,y-53,15,7,'#1b1517');
+  if(glasses){g.strokeStyle='#333';g.lineWidth=1.5;g.strokeRect(x-10,y-48,8,7);g.strokeRect(x+2,y-48,8,7)}}
+ if(fem){E(x+9,y-64,6,4,'#ff5c8a');E(x+18,y-64,6,4,'#ff5c8a');E(x+13,y-64,3,3,'#ffd0dc');E(x-9,y-40,3,2,'#f28b8b');E(x+9,y-40,3,2,'#f28b8b')}
+ g.fillStyle='#fff';g.font='bold 12px system-ui';g.textAlign='center';g.fillText(name,x,y-72)}
+function thing([k,x,wy]){const y=wy*K;
+ if(k=='house'){E(x,y+6,62,22,'#0004');R(x-40,y-38,80,44,'#8a3f3a');R(x-10,y-24,20,30,'#ffd27a');poly('#c0683f',[[x-60,y-34],[x,y-95],[x+60,y-34]]);poly('#9d4c32',[[x,y-95],[x+60,y-34],[x+8,y-34]])}
+ else if(k=='palm'){E(x,y,26,9,'#0004');R(x-5,y-85,10,85,'#7b5236');for(let i=0;i<7;i++){const a=i*.9+Math.sin(t+i)*.04;g.save();g.translate(x,y-86);g.rotate(a);E(28,0,32,9,i%2?'#2f7a4b':'#3d9155');g.restore()}}
+ else if(k=='bush'){E(x,y,24,8,'#0004');E(x-10,y-12,17,15,'#356f48');E(x+10,y-14,18,17,'#428553');for(let i=0;i<5;i++)E(x-18+i*9,y-14-(i%3)*7,3,3,'#f27bb0')}
+ else{R(x-3,y-42,6,42,'#6b4128');const gl=g.createRadialGradient(x,y-48,2,x,y-48,45);gl.addColorStop(0,'#ffc45a99');gl.addColorStop(1,'#ffc45a00');E(x,y-48,45,45,gl);E(x,y-49,5,9+Math.sin(t*9+x),'#ffd45e')}}
+function draw(){
+ g.fillStyle='#1c2a57';g.fillRect(0,0,W,H);
+ const cx=Math.max(W/2/S,Math.min(1200-W/2/S,p.x)),fx=W*.5-(W/S>1200?600:cx)*S;
+ g.save();g.translate(fx,H*.58-p.y*K*S);g.scale(S,S);
+ g.strokeStyle='#8fb4ff33';g.lineWidth=2;for(let i=0;i<320;i++){const x=(i*137)%1500-150,y=(i*89)%2800-100;g.beginPath();g.arc(x+Math.sin(t+i)*8,y,14,.3,2.8);g.stroke()}
+ for(const [x,y,w,h] of [[123,226+off,954,774],[96,2000,1008,1386]]){R(x-12,y*K-6,w+24,h*K+36,'#6d4a55',60);R(x-12,y*K-10,w+24,h*K+22,'#d99a78',60);R(x+12,y*K+10,w-24,h*K-20,'#4f7d4c',48)}
+ R(575,(226+off)*K,50,774*K,'#c9806a');R(575,2000*K,50,1080*K,'#c9806a',20);
+ const list=things.map(o=>{const y=o[2]+(o[2]<1500?off:0);return[y,()=>thing([o[0],o[1],y])]});
+ flowers.forEach(f=>{if(!f.got&&Math.hypot(p.x-f.x,p.y-f.y)<55)list.push([f.y,()=>{const y=f.y*K-14+Math.sin(t*3+f.x)*4;E(f.x,f.y*K,8,3,'#0004');E(f.x,y,17,17,'#fff3a033');for(let i=0;i<8;i++)E(f.x+Math.cos(i*.785+t)*9,y+Math.sin(i*.785+t)*9,3.5,3.5,'#cfd6e2');E(f.x,y,9,9,'#cfd6e2');E(f.x,y,4,4,'#5a6478')}])});
+ npc.forEach(n=>list.push([n.y,()=>{g.save();g.translate(n.x,n.y*K);if(n.name=='Rapli')g.scale(.7,.7);chibi(0,0,n.col,0,1,n.walk,n.name);g.restore()}]));
+ const fr=built/TOTAL,q=Math.min(1,fly/6),e=q*q*(3-2*q);
+ list.push([fly?9999:2120,()=>plane(760-40*e,(2120-1520*e)*K,Math.sin(Math.PI*q)*230,fr,fly>0)]);
+ list.push([2150,()=>{chibi(660,2150*K,'#f2b327',1,1,0,'Insinyur');E(660,2150*K-62,17,9,'#ffd21f')}]);
+ if(!fly||done)list.push([p.y,()=>chibi(p.x,p.y*K,'#6f9be8',0,p.dir,p.walk,'Fareh')]);
+ list.push([460+off,()=>chibi(600,(460+off)*K,'#4f7a45',1,1,0,'Irfi')]);
+ list.push([2062,()=>{const x=430,y=2060*K;E(x,y,24,8,'#0004');g.strokeStyle='#8b5a3c';g.lineWidth=4;g.beginPath();g.moveTo(x-16,y);g.lineTo(x,y-30);g.lineTo(x+16,y);g.moveTo(x,y-30);g.lineTo(x,y+3);g.stroke();g.save();g.translate(x,y-36);g.rotate(-.7);R(-22,-8,46,16,'#3f5fa8',6);R(20,-11,12,22,'#ffd45e',3);R(-30,-5,10,10,'#222a44',2);g.restore();g.fillStyle='#ffe9a0';g.font='16px serif';g.textAlign='center';g.fillText('★',x+26,y-58+Math.sin(t*3)*3)}]);
+ list.push([2061,()=>{const x=300,y=2060*K;E(x,y,16,6,'#0004');R(x-3,y-28,6,28,'#6b4128');R(x-17,y-50,34,24,'#d9534f',10);R(x-9,y-40,18,3,'#3a1a14',1);R(x+15,y-62,4,18,'#ffd45e',1)}]);
+ const bd=BONUS[day];if(bd&&ok==day&&!got.includes(bd[0])&&Math.hypot(p.x-kx(bd[1]),p.y-ky(bd[2]))<80)list.push([ky(bd[2]),()=>{const x=kx(bd[1]),y=ky(bd[2])*K-14+Math.sin(t*3)*4;E(x,y,20,20,'#ff9ac033');R(x-13,y-9,26,18,'#fff3f8',3);poly('#f4b6cc',[[x-13,y-9],[x,y+2],[x+13,y-9]]);E(x,y+1,3.5,3.5,'#e5484d')}]);
+ list.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]());
+ hearts.forEach(h=>{g.font=h.s+'px serif';g.fillText('💗',h.x,h.y)});
+ g.restore();
+ for(let i=0;i<22;i++)E((i*97+t*14)%W,(i*173+t*30)%H,3,2,'#ffe6eeaa');
+ if(joy){g.strokeStyle='#fff8';g.lineWidth=3;g.beginPath();g.arc(joy.x,joy.y,45,0,7);g.stroke();E(joy.x+joy.dx*45,joy.y+joy.dy*45,19,19,'#fff6e0')}
+ if(view){g.fillStyle='#100d18';g.beginPath();g.rect(0,0,W,H);g.arc(W/2,H/2,Math.min(W,H)*.4,0,7,true);g.fill();
+  g.save();g.beginPath();g.arc(W/2,H/2,Math.min(W,H)*.4,0,7);g.clip();R(0,0,W,H,'#1d1b4a');for(let i=0;i<60;i++)E((i*97)%W,(i*151)%H,1.5+Math.sin(t*3+i),1.5+Math.sin(t*3+i)*.5+.5,'#fff6c8cc');g.translate(W/2,H/2);const z=Math.min(W,H)*.4/100;g.scale(z,z);
+ E(52,-62,13,13,'#fff2c2');R(-110,8,220,110,'#1c2a57',0);g.strokeStyle='#8fb4ff55';g.lineWidth=1.5;for(let i=0;i<14;i++){g.beginPath();g.arc(-90+(i*47)%180+Math.sin(t+i)*4,20+(i*23)%80,7,.3,2.8);g.stroke()}
+ E(0,54,94,34,'#6d4a55');E(0,48,94,32,'#d99a78');E(0,45,82,26,'#4f7d4c');E(4,58,20,12,'#c9806a');
+ thing(['house',-46,36/K]);thing(['palm',62,42/K]);thing(['bush',48,54/K]);thing(['torch',-30,62/K]);thing(['torch',34,64/K]);
+ g.save();g.translate(4,62+Math.sin(t*2)*.8);g.scale(1.1,1.1);chibi(0,0,'#4f7a45',1,1,0,'Irfi');
+ if(t%3<.14){R(-9,-47,7,6,'#f1c29c',2);R(2,-47,7,6,'#f1c29c',2);R(-8,-44,5,1.5,'#222',0);R(3,-44,5,1.5,'#222',0)}
+ g.strokeStyle='#7a3b30';g.lineWidth=1.5;g.beginPath();g.arc(0,-39,4,.3,2.8);g.stroke();
+ g.lineCap='round';const seg=(a,b,c,d,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
+ seg(-11,-29,-16,-17,7,'#4f7a45');E(-17,-14,3.5,3.5,'#f1c29c');
+ const a=-1.45+Math.sin(t*6)*.45,hx=23+Math.cos(a)*17,hy=-31+Math.sin(a)*17;seg(10,-29,23,-31,7,'#4f7a45');seg(23,-31,hx,hy,6,'#4f7a45');E(hx,hy,4.5,5,'#f1c29c');
+ g.restore();g.restore()}}
+function update(dt){
+ npc.forEach((n,i)=>{if(Math.hypot(p.x-n.x,p.y-n.y)>70){n.a+=dt;n.x=n.hx+Math.sin(n.a*.7+i)*24;n.y=n.hy+Math.sin(n.a*.5+i*2)*16;n.walk=n.a*8}else n.walk=0});
+ touch=npc.findIndex(n=>Math.hypot(p.x-n.x,p.y-n.y)<70);
+ const eng=Math.hypot(p.x-710,p.y-2140)<110;
+ const tel=Math.hypot(p.x-430,p.y-2060)<80,mail=Math.hypot(p.x-300,p.y-2060)<50;
+ $('act').hidden=!(run&&!done&&!view&&!fly&&(touch>=0||eng||tel||mail));const l=touch>=0?'Bicara dengan '+npc[touch].name:tel?'Lihat lewat teropong bintang':mail?'Buka kotak surat':built>=TOTAL?(day==END&&!got.includes(92)?'Terima surat terakhir':'Naik pesawat, temui Irfi'):bag?'Serahkan bagian (+'+bag+')':'Bicara dengan Insinyur';if($('act').textContent!=l)$('act').textContent=l;
+ $('tp').hidden=!view;
+ const bn=BONUS[day]&&ok==day&&!got.includes(BONUS[day][0])?BONUS[day]:null;
+ $('bonus').hidden=!(run&&bn&&!fly&&!view);
+ if(bn){const s='💌 Misi tambahan: ada surat tersembunyi '+bn[3];if($('bonus').textContent!=s)$('bonus').textContent=s;if(run&&$('mid').hidden&&Math.hypot(p.x-kx(bn[1]),p.y-ky(bn[2]))<30){got.push(bn[0]);save();tone(880,.1,.4);amplop(bn[0])}}
+ off+=(shift()-off)*Math.min(1,dt*1.5);
+ if(today()!=day)daily();
+ const f0=flowers[0];if(f0&&!f0.got){const d=Math.hypot(p.x-f0.x,p.y-f0.y);$('info').textContent='Pesawat '+built+'/'+TOTAL+(heard?'. Teka-teki: '+clue:'. Cari warga yang tahu tempat bagian pesawat.')+(d<90?' (Sudah dekat!)':'')}
+ t+=dt;if(sayT>0&&(sayT-=dt)<=0)$('say').hidden=true;
+ const now=z=>new Date().toLocaleTimeString('id-ID',{timeZone:z,hour:'2-digit',minute:'2-digit'});
+ $('jam').innerHTML='Lombok '+now('Asia/Makassar')+'<br>Jakarta '+now('Asia/Jakarta');
+ hearts.forEach(h=>h.y-=40*dt);
+ if(done&&Math.random()<.15)hearts.push({x:550+Math.random()*100,y:335+off*K,s:12+Math.random()*16});
+ let dx=0,dy=0;
+ if(fly&&!done){fly+=dt;const q=Math.min(1,fly/6),e=q*q*(3-2*q);p.x=760-40*e;p.y=2120-1520*e;if(q>=1){p.x=630;p.y=490}}
+ if(run&&!done&&!view&&!fly){
+  dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+  if(joy){dx=joy.dx;dy=joy.dy}}
+ const m=Math.hypot(dx,dy);
+ if(m>.1){const v=150*dt/Math.max(1,m),nx=p.x+dx*v,ny=p.y+dy*v;if(walkable(nx,p.y))p.x=nx;if(walkable(p.x,ny))p.y=ny;p.walk+=dt*12;p.dir=dy<-.5?-1:1}else p.walk=0;
+ for(const f of flowers)if(!f.got&&Math.hypot(p.x-f.x,p.y-f.y)<26){f.got=1;bag++;last=day;save();tone(880,.1,.25);hud();say('Irfi','Serahkan bagian itu ke Insinyur ya.')}
+ if(!done&&run&&Math.hypot(p.x-600,p.y-460-shift())<45){done=1;joy=null;say('Irfi','Akhirnya kamu sampai juga, Fareh.');setTimeout(()=>{if(!done)return;$('mid').innerHTML='<h2>Fareh dan Irfi bertemu 💗</h2><p>Jarak seberang pulau akhirnya terlewati.</p><button onclick="start()">Main lagi</button>';$('mid').hidden=false},3200)}}
+const SURAT='Halo sayangku cintaku kasihku duniaku\nSelamat ulang tahun ya, kamu udh nerima ucapan ultahku di dini hari tadi tidak? Hehehe\nIni ucapan keduaku hari ini melalui surat di game ini\nNgk terasa 1 hari lagi kita bakal ketemu, makasi ya udh bertahan dan berusaha sampai hari ini\nI love youuuuuu';
+const SURAT93=['Surat 1 – Tentang Hadirmu\n\nSayang, sejak kamu hadir dalam hidupku, semuanya terasa berbeda. Hari-hariku menjadi lebih berwarna, senyumku lebih mudah muncul, dan hatiku menemukan alasan untuk bahagia. Aku tidak tahu bagaimana masa depan akan berjalan, tetapi aku tahu satu hal: aku ingin kamu tetap menjadi bagian dari setiap cerita hidupku.',"Surat 2 – Aku Memilihmu\n\nDari sekian banyak manusia yang bisa kutemui, hatiku justru memilihmu. Bukan karena kamu sempurna, melainkan karena segala kekuranganmu tetap terasa indah di mataku. Aku ingin terus memilihmu, bahkan ketika keadaan tidak selalu mudah.","Surat 3 – Rindu\n\nAda saat ketika aku ingin sekali bertemu denganmu, tetapi jarak membuatku hanya bisa memandang layar dan mengingat senyummu. Rindu ini memang sederhana, tetapi rasanya begitu besar. Semoga suatu hari nanti aku tidak perlu lagi menghitung waktu untuk bisa bertemu denganmu.","Surat 4 – Senyummu\n\nAku suka senyummu. Bahkan mungkin lebih dari yang bisa kamu bayangkan. Ada ketenangan yang selalu kutemukan ketika melihatmu tersenyum. Jika suatu hari dunia terasa berat untukmu, izinkan aku menjadi salah satu alasan agar senyummu kembali.","Surat 5 – Rumah\n\nAku tidak membutuhkan tempat yang mewah untuk merasa nyaman. Bagiku, rumah adalah tempat di mana aku bisa menjadi diriku sendiri tanpa takut dihakimi. Dan anehnya, perasaan itu selalu kutemukan ketika bersamamu.","Surat 6 – Terima Kasih\n\nTerima kasih sudah hadir dalam hidupku. Terima kasih untuk perhatian kecil, pesan sederhana, dan waktu yang kamu berikan. Mungkin aku tidak selalu pandai mengungkapkan perasaan, tetapi percayalah, kehadiranmu sangat berarti bagiku.","Surat 7 – Kesederhanaanmu\n\nAku tidak meminta kamu menjadi seseorang yang sempurna. Aku hanya ingin kamu menjadi dirimu sendiri. Karena bagiku, hal-hal sederhana darimu justru menjadi sesuatu yang paling istimewa.","Surat 8 – Setiap Hari\n\nJika aku diberi kesempatan untuk mengulang hari, aku tetap ingin mengenalmu. Aku ingin kembali merasakan bagaimana rasanya jatuh cinta kepadamu, mengenal setiap ceritamu, dan menemukan kebahagiaan dari hal-hal kecil bersamamu.","Surat 9 – Ketika Kamu Lelah\n\nSayang, jika suatu hari kamu merasa lelah dengan dunia, jangan merasa harus selalu kuat. Kamu boleh menangis, boleh beristirahat, dan boleh bercerita. Aku ingin menjadi seseorang yang bisa kamu datangi tanpa perlu berpura-pura baik-baik saja.","Surat 10 – Selamanya\n\nAku tidak tahu apakah selamanya benar-benar ada. Namun, selama aku masih diberi waktu, aku ingin mencintaimu dengan sungguh-sungguh. Bukan hanya ketika semuanya indah, tetapi juga ketika kita sedang menghadapi kesulitan.","Surat 11 – Namamu\n\nAda sesuatu yang istimewa dari namamu. Bahkan ketika hanya membacanya di layar ponsel, hatiku bisa tersenyum sendiri. Sesederhana itu pengaruhmu terhadapku.","Surat 12 – Kamu Berharga\n\nJangan pernah merasa dirimu tidak cukup baik. Bagiku, kamu adalah seseorang yang berharga. Jangan biarkan perkataan orang lain membuatmu lupa betapa istimewanya dirimu.","Surat 13 – Waktu\n\nAku tidak keberatan berjalan perlahan bersamamu. Aku tidak ingin terburu-buru sampai tujuan jika itu membuat kita kehilangan banyak cerita di perjalanan. Aku ingin menikmati setiap proses, selama kita masih berjalan bersama.","Surat 14 – Doaku\n\nDalam setiap doa, aku selalu berharap kamu diberi kesehatan, kebahagiaan, dan kemudahan dalam menjalani hidup. Bahkan ketika aku tidak bisa berada di dekatmu, semoga doa-doaku selalu menemukan jalan untuk menjagamu.","Surat 15 – Sederhana\n\nAku tidak membutuhkan hadiah mahal atau janji yang berlebihan. Terkadang, satu pesan darimu saja sudah cukup membuat hariku terasa istimewa. Aku hanya ingin kita saling menghargai dan menjaga.","Surat 16 – Tak Sempurna\n\nAku tahu aku bukan orang yang sempurna. Aku mungkin pernah membuatmu kecewa atau salah memahami perasaanmu. Tetapi aku ingin terus belajar menjadi seseorang yang lebih baik untuk hubungan ini.","Surat 17 – Tatapanmu\n\nAda banyak hal yang tidak mampu kujelaskan dengan kata-kata. Salah satunya adalah perasaanku ketika menatap matamu. Rasanya seperti menemukan ketenangan yang selama ini tidak kusadari sedang kucari.","Surat 18 – Ceritamu\n\nAku ingin mendengar semua ceritamu, bahkan cerita yang menurutmu tidak penting. Aku ingin tahu bagaimana harimu, apa yang membuatmu tertawa, dan apa yang diam-diam membuatmu sedih.","Surat 19 – Pilihan Hati\n\nMencintaimu adalah pilihan yang ingin terus kuusahakan. Aku tidak ingin hanya menjadi seseorang yang datang ketika bahagia, tetapi juga seseorang yang mau bertahan dan memahami ketika keadaan berubah.","Surat 20 – Kehangatan\n\nKamu punya cara tersendiri untuk membuat hatiku merasa hangat. Bahkan tanpa melakukan sesuatu yang istimewa, kehadiranmu saja sudah cukup membuatku merasa beruntung."];
+`Jarak|Sejauh apa pun jarak memisahkan kita, aku berharap hati kita tidak pernah kehilangan arah. Aku ingin suatu hari nanti bisa menggenggam tanganmu dan mengatakan bahwa semua rindu ini akhirnya menemukan tempat pulang.
+Kekuranganmu|Aku tidak hanya ingin mengenal sisi terbaikmu. Aku juga ingin memahami kekuranganmu, ketakutanmu, dan hal-hal yang sulit kamu ceritakan kepada orang lain. Karena bagiku, mencintai berarti menerima seseorang sebagai manusia seutuhnya.
+Kebahagiaan|Kebahagiaanku bukan berarti harus selalu bersamamu setiap detik. Aku juga ingin melihatmu tumbuh, mengejar impian, dan menjadi pribadi yang kamu banggakan. Aku ingin kita saling mendukung tanpa kehilangan diri sendiri.
+Pertemuan|Jika pertemuan kita adalah sebuah kebetulan, aku ingin berterima kasih kepada kehidupan karena telah mempertemukan kita. Dari sekian banyak kemungkinan, aku bersyukur bisa mengenal seseorang sepertimu.
+Satu Permintaan|Aku hanya punya satu permintaan: jangan pernah takut untuk menjadi dirimu sendiri ketika bersamaku. Aku ingin kamu merasa aman, dihargai, dan dicintai tanpa harus mengubah siapa dirimu.
+Pagi|Aku ingin menjadi salah satu alasan kamu tersenyum ketika membuka mata di pagi hari. Aku ingin mengucapkan selamat pagi, mengingatkanmu untuk makan, dan berharap harimu berjalan dengan baik.
+Malam|Sebelum tidur, ada satu nama yang sering terlintas dalam pikiranku, yaitu namamu. Semoga malam ini kamu tidur dengan tenang dan bangun dengan hati yang lebih bahagia.
+Kesabaran|Aku ingin belajar lebih sabar dalam memahami dirimu. Tidak semua hal harus selesai dalam satu percakapan, dan tidak semua perbedaan harus menjadi pertengkaran. Aku ingin kita belajar saling mendengarkan.
+Rasa Syukur|Aku bersyukur pernah mengenalmu. Apa pun yang terjadi nantinya, kamu telah menjadi bagian dari cerita yang akan selalu kuingat dengan penuh rasa syukur.
+Bintang|Jika kamu adalah bintang, aku tidak ingin memilikimu untuk diriku sendiri. Aku hanya ingin menjadi seseorang yang selalu mendukungmu bersinar, bahkan ketika dunia sedang gelap.
+Perhatian Kecil|Aku mengingat hal-hal kecil tentangmu. Cara kamu tertawa, kebiasaanmu, dan hal-hal sederhana yang mungkin tidak kamu sadari. Bagiku, memperhatikanmu adalah salah satu bentuk cinta.
+Maaf|Maaf jika terkadang caraku mencintaimu belum selalu tepat. Aku masih belajar memahami apa yang membuatmu nyaman dan apa yang bisa menyakitimu. Semoga kita selalu punya ruang untuk memperbaiki semuanya.
+Kepercayaan|Aku ingin hubungan kita dibangun bukan hanya dengan rasa cinta, tetapi juga kepercayaan. Aku ingin kita bisa jujur satu sama lain, berbicara tanpa takut, dan menjaga apa yang telah kita bangun.
+Impian|Aku ingin mendengar semua impianmu. Aku ingin melihatmu berhasil dan merayakan setiap pencapaian kecilmu. Jika suatu saat kamu merasa ingin menyerah, semoga kamu ingat bahwa ada seseorang yang percaya kepadamu.
+Rindu yang Diam|Kadang aku merindukanmu tanpa mengatakannya. Aku hanya membuka percakapan kita, membaca pesan lama, lalu tersenyum sendiri. Mungkin memang begitulah cinta bekerja dalam diam.
+Pelukan|Ada hari ketika aku tidak membutuhkan banyak nasihat. Aku hanya ingin sebuah pelukan darimu. Sebuah pelukan sederhana yang membuatku merasa bahwa semuanya akan baik-baik saja.
+Jangan Berubah|Jangan berubah hanya untuk memenuhi harapan orang lain. Aku ingin kamu berkembang menjadi lebih baik, tetapi jangan sampai kehilangan hal-hal indah yang membuatmu menjadi dirimu sendiri.
+Keindahan|Bagiku, keindahanmu bukan hanya tentang wajah atau penampilan. Ada sesuatu dalam caramu berbicara, memperlakukan orang lain, dan menjalani kehidupan yang membuatku semakin kagum kepadamu.
+Kebersamaan|Aku ingin melakukan banyak hal sederhana bersamamu. Berjalan tanpa tujuan, menikmati makanan kesukaan, tertawa karena hal kecil, dan menghabiskan waktu tanpa harus melakukan sesuatu yang luar biasa.
+Kesempatan|Jika hidup memberiku kesempatan untuk mengenal seseorang lagi, aku berharap kesempatan itu tetap membawaku kepadamu. Sebab mengenalmu adalah salah satu pengalaman terindah dalam hidupku.
+Saat Sedih|Jangan sembunyikan kesedihanmu hanya karena takut merepotkanku. Perasaanmu penting. Aku ingin mendengarkanmu, bukan hanya ketika kamu bahagia, tetapi juga ketika kamu sedang kehilangan semangat.
+Satu Nama|Di antara banyak nama yang pernah kudengar, namamu punya tempat yang berbeda. Bukan karena namamu paling indah, tetapi karena ada seseorang yang begitu berarti di balik nama itu.
+Hari Buruk|Jika hari ini terasa buruk, ingatlah bahwa satu hari yang berat tidak membuat hidupmu menjadi buruk. Istirahatlah sebentar, tarik napas, dan jangan terlalu keras kepada dirimu sendiri.
+Cinta yang Tenang|Aku tidak ingin cinta yang penuh ketakutan dan kecurigaan. Aku ingin cinta yang tenang, yang membuat kita merasa aman, saling percaya, dan tidak perlu terus-menerus mempertanyakan apakah kita masih berarti.
+Selalu Ada|Aku mungkin tidak selalu punya jawaban untuk semua masalahmu. Namun, aku bersedia mendengarkan dan menemanimu mencari jalan keluar. Kamu tidak harus menghadapi semuanya sendirian.
+Kenangan|Suatu hari nanti, mungkin kita akan melihat kembali semua kenangan ini. Aku berharap kita bisa tersenyum dan berkata bahwa kita telah melewati banyak hal dengan baik.
+Matahari|Kamu seperti matahari setelah hujan. Kehadiranmu membuat sesuatu yang tadinya terasa suram menjadi lebih hangat. Aku berharap aku juga bisa memberikan kehangatan yang sama untukmu.
+Kejujuran|Aku lebih memilih mendengar kebenaran yang menyakitkan daripada kebohongan yang menyenangkan. Sebab aku ingin hubungan kita berdiri di atas sesuatu yang nyata, bukan sekadar kata-kata manis.
+Rasa Takut|Terkadang aku takut kehilanganmu. Namun, aku tidak ingin ketakutan itu membuatku mengekangmu. Aku ingin mencintaimu dengan cara yang memberi ruang untuk kita sama-sama tumbuh.
+Separuh Cerita|Aku tidak tahu bagaimana cerita kita akan berakhir. Tetapi aku berharap setiap halaman yang kita tulis bersama dipenuhi kejujuran, kebahagiaan, dan kenangan yang layak dikenang.
+Kesukaanmu|Aku ingin mengingat hal-hal yang kamu sukai. Bukan supaya terlihat sempurna, tetapi karena aku senang mengetahui apa yang bisa membuatmu bahagia.
+Terima Kasih Sudah Bertahan|Terima kasih karena sudah melewati hari-hari sulit. Aku bangga kepadamu, bahkan untuk perjuangan yang tidak pernah kamu ceritakan kepada siapa pun.
+Tidak Sendiri|Ketika dunia terasa begitu ramai tetapi hatimu justru merasa sepi, ingatlah bahwa kamu pantas mendapatkan kasih sayang dan perhatian. Aku berharap kamu selalu dikelilingi orang-orang yang tulus.
+Cinta Sederhana|Aku ingin cinta yang sederhana. Tidak harus selalu romantis, tidak harus selalu sempurna. Cukup saling menghargai, saling menjaga, dan tidak berhenti berusaha memahami.
+Tawamu|Aku suka mendengar tawamu. Rasanya seperti mendengarkan lagu kesukaanku yang tidak pernah membosankan. Semoga aku bisa terus melihatmu tertawa dengan bebas.
+Kesempatan Kedua|Jika kita pernah melakukan kesalahan, semoga kita tidak langsung menyerah. Aku percaya bahwa selama masih ada kejujuran dan kemauan memperbaiki diri, kita bisa belajar dari setiap kesalahan.
+Menunggu|Aku tidak keberatan menunggu waktu yang tepat untuk bertemu denganmu. Sebab bagiku, sesuatu yang berharga tidak harus selalu didapatkan dengan terburu-buru.
+Kehadiran|Kamu mungkin tidak menyadari betapa berharganya kehadiranmu. Tetapi bagiku, seseorang yang mampu membuat hari biasa terasa istimewa adalah seseorang yang sangat berarti.
+Saling Mengerti|Aku tidak berharap kita selalu sepemikiran. Aku hanya berharap kita selalu mau saling mengerti. Karena hubungan yang baik bukan tentang tidak pernah berbeda, melainkan tentang bagaimana kita menghadapi perbedaan.
+Janji|Aku tidak ingin memberikan janji yang terlalu tinggi. Aku hanya ingin berjanji untuk berusaha jujur, menghargaimu, dan tidak menganggap perasaanmu sebagai sesuatu yang sepele.
+Kamu dan Waktu|Waktu terus berjalan, tetapi ada perasaan yang ingin kujaga dengan baik. Perasaan yang membuatku ingin terus mengenalmu, bahkan setelah mengetahui banyak hal tentang dirimu.
+Satu Senyuman|Jika suatu hari aku bisa membuatmu tersenyum setelah melewati hari yang berat, aku akan merasa sangat bahagia. Sebab bagiku, kebahagiaanmu adalah sesuatu yang layak diperjuangkan.
+Bukan Sekadar Kata|Aku tidak ingin cintaku hanya terdengar indah melalui kata-kata. Aku ingin menunjukkannya lewat sikap, perhatian, kesetiaan, dan bagaimana aku memperlakukanmu setiap hari.
+Masa Depan|Ketika membayangkan masa depan, terkadang aku membayangkan kita sedang duduk bersama, membicarakan perjalanan hidup, dan tertawa mengingat masa lalu. Semoga ada banyak kesempatan untuk menciptakan kenangan seperti itu.
+Hati|Hatiku bukan tempat yang selalu sempurna. Ada luka, ketakutan, dan kekurangan di dalamnya. Tetapi aku ingin memberimu ruang untuk mengenal diriku yang sebenarnya, sebagaimana aku ingin mengenal dirimu.
+Jangan Menyerah|Jangan menyerah pada impianmu hanya karena perjalanan terasa sulit. Aku ingin melihatmu tumbuh dan menemukan kebahagiaanmu sendiri. Aku akan senang menjadi orang yang menyaksikan perjuanganmu.
+Rasa Kagum|Semakin aku mengenalmu, semakin banyak hal yang membuatku kagum. Bukan hanya tentang apa yang kamu miliki, tetapi tentang bagaimana kamu tetap berusaha menjalani hidup meskipun tidak selalu mudah.
+Rumah Kedua|Aku berharap hubungan kita bisa menjadi tempat yang nyaman untuk pulang setelah lelah menghadapi dunia. Tempat kita bisa bercerita, tertawa, dan menjadi diri sendiri tanpa rasa takut.
+Terima Kasih Telah Memilih|Terima kasih karena telah memberikan kesempatan kepadaku untuk menjadi bagian dari hidupmu. Aku tidak akan menganggap kesempatan itu sebagai sesuatu yang biasa saja.
+Rencana Kecil|Aku ingin suatu hari pergi bersamamu, menikmati pemandangan, mencoba makanan baru, dan mengambil banyak foto. Bukan karena tempatnya harus indah, tetapi karena aku ingin menghabiskan waktu bersamamu.
+Cinta Tanpa Syarat|Aku tidak ingin mencintaimu hanya ketika kamu sedang berada dalam keadaan terbaik. Aku ingin tetap menghargaimu sebagai manusia yang bisa lelah, salah, dan membutuhkan waktu untuk memperbaiki diri.
+Keajaiban|Aku tidak percaya semua hal indah harus datang dari sesuatu yang luar biasa. Terkadang, keajaiban hadir dalam bentuk seseorang yang datang dengan sederhana, lalu membuat hidup terasa lebih bermakna.
+Suaramu|Ada ketenangan yang kurasakan ketika mendengar suaramu. Bahkan percakapan sederhana tentang kegiatan sehari-hari bisa menjadi sesuatu yang ingin kuulang berkali-kali.
+Ketika Kita Bertengkar|Jika suatu hari kita bertengkar, aku berharap kita tidak saling menyakiti hanya untuk memenangkan perdebatan. Aku ingin kita ingat bahwa kita berada di sisi yang sama, bukan saling menjadi lawan.
+Cukup Kamu|Aku tidak membutuhkan seseorang yang sempurna untuk membuatku bahagia. Aku hanya ingin seseorang yang mau tumbuh bersamaku, dan aku bersyukur karena telah mengenalmu.
+Langit Malam|Setiap melihat langit malam, terkadang aku membayangkan kamu sedang melihat langit yang sama. Meskipun kita tidak berada di tempat yang sama, ada keindahan dalam mengetahui bahwa kita berbagi dunia yang sama.
+Menjadi Lebih Baik|Sejak mengenalmu, aku ingin menjadi pribadi yang lebih baik. Bukan karena kamu memaksaku berubah, tetapi karena aku ingin memberikan versi terbaik dari diriku dalam hubungan ini.
+Pelajaran Cinta|Dari kamu aku belajar bahwa cinta bukan hanya tentang perasaan berbunga-bunga. Cinta juga tentang kesabaran, komunikasi, pengertian, dan keberanian untuk saling jujur.
+Satu Hari Nanti|Aku berharap suatu hari nanti kita bisa mengenang hari ini dengan senyum. Mengingat bagaimana semuanya dimulai, bagaimana kita belajar, dan bagaimana setiap proses membuat kita semakin dewasa.
+Jangan Meragukan Dirimu|Ketika kamu merasa kurang, ingatlah bahwa kamu tidak harus menjadi orang lain untuk pantas dicintai. Kamu berharga bahkan ketika sedang tidak merasa hebat.
+Keberuntungan|Jika ada yang bertanya tentang salah satu keberuntunganku, aku akan menjawab bahwa aku pernah dipertemukan denganmu. Karena tidak semua orang mendapatkan kesempatan untuk mengenal seseorang yang begitu berarti.
+Menjaga Hati|Aku ingin kita sama-sama menjaga hati. Tidak hanya menjaga agar tidak terluka, tetapi juga menjaga agar tidak menjadi alasan bagi orang yang kita sayangi untuk bersedih.
+Hal Kecil|Aku ingin mengingatkanmu untuk makan, bertanya apakah kamu sudah sampai, dan mengucapkan selamat tidur. Mungkin hal-hal itu terdengar sederhana, tetapi terkadang cinta memang tumbuh melalui perhatian kecil.
+Menerima|Aku ingin mengenal dirimu yang sebenarnya, bukan hanya bagian yang kamu tunjukkan ketika semuanya baik-baik saja. Kamu tidak perlu selalu terlihat kuat di hadapanku.
+Bunga|Jika cinta adalah bunga, aku ingin merawatnya setiap hari. Tidak cukup hanya menanamnya sekali lalu berharap ia tumbuh sendiri. Aku ingin terus menyiramnya dengan perhatian dan kepercayaan.
+Terima Kasih untuk Hari Ini|Terima kasih untuk hari ini, untuk percakapan kita, untuk tawamu, dan untuk segala hal sederhana yang mungkin tidak kamu sadari. Semoga besok kita kembali memiliki alasan untuk tersenyum.
+Saling Mendukung|Aku ingin menjadi seseorang yang mendukung langkahmu, bukan menghalanginya. Aku ingin melihatmu mengejar apa yang kamu impikan dan menemukan kebahagiaan dalam hidupmu.`.split('\n').forEach((l,i)=>{const [t,b]=l.split('|');SURAT93[20+i]='Surat '+(21+i)+' – '+t+'\n\n'+b});
+`Tak Pernah Bosan|Aku tidak pernah bosan mengenalmu. Selalu ada cerita baru, pemikiran baru, dan sisi dirimu yang membuatku semakin memahami betapa luasnya dunia seseorang.
+Cinta yang Dewasa|Aku ingin mencintaimu dengan dewasa. Tidak mengatur setiap langkahmu, tidak menuntut kesempurnaan, dan tidak menjadikan cinta sebagai alasan untuk membatasi kebebasanmu. Aku ingin kita saling memilih dengan bahagia.
+Jika Dunia Berubah|Selamat hari valentine ❤️ Jika suatu hari keadaan berubah, aku berharap kita tetap mengingat alasan mengapa kita saling menyayangi. Semoga perubahan tidak membuat kita lupa untuk saling menghargai.
+Orang Istimewa|Kamu adalah seseorang yang istimewa dalam hidupku. Mungkin aku tidak selalu mampu menunjukkan betapa besar rasa sayangku, tetapi aku berharap setiap tindakan kecilku bisa membuatmu merasakannya.
+Terima Kasih Sudah Hadir|Terima kasih sudah menjadi bagian dari perjalanan hidupku. Terima kasih sudah memberikan cerita, kenangan, dan perasaan yang tidak mudah dijelaskan. Aku berharap kehidupan selalu memberikan hal-hal baik kepadamu.`.split('\n').forEach((l,i)=>{const [t,b]=l.split('|');SURAT93[87+i]='Surat '+(88+i)+' – '+t+'\n\n'+b.replace('❤️ ','❤️\n\n')});
+SURAT93[87]=SURAT93[87].replace('\n\n','\n\nSelamat tahun baru sayangku cintaku, mari kita awali tahun baru kita dengan rasa sayang. semoga kita tetap bersama ya tahun ini dan seterusnya\n\n');
+SURAT93[92]="Surat 93 – Surat Terakhir, Bukan Cinta Terakhir\n\nSayang, jika ini adalah surat terakhir dari 93 surat yang kutulis untukmu, bukan berarti perasaanku berhenti sampai di sini. Justru aku ingin kamu tahu bahwa setiap kata dalam surat-surat ini adalah gambaran dari perasaan yang sulit kuungkapkan secara langsung.\n\nAku tidak bisa menjanjikan bahwa setiap hari akan selalu indah. Akan ada hari ketika kita lelah, salah paham, atau bahkan berbeda pendapat. Namun, aku berharap kita selalu punya alasan untuk saling mendengarkan dan memperbaiki keadaan.\n\nAku ingin melihatmu bahagia, mengejar impianmu, dan menjadi seseorang yang kamu banggakan. Aku ingin menjadi bagian dari cerita hidupmu, bukan dengan mengikat langkahmu, tetapi dengan berjalan berdampingan.\n\nJika suatu saat kamu lupa betapa berharganya dirimu, bacalah kembali surat-surat ini. Ingatlah bahwa pernah ada seseorang yang dengan tulus ingin menyampaikan betapa berartinya kehadiranmu.\n\nAku menyayangimu, bukan hanya karena siapa dirimu hari ini, tetapi juga karena aku menghargai setiap proses yang membentuk dirimu. Terima kasih telah hadir. Semoga kita selalu menemukan alasan untuk saling tersenyum.\n\nDengan seluruh rasa sayangku,\n\nDari seseorang yang selalu ingin melihatmu bahagia. ❤️";
+let got=[],cur=0;
+const BONUS={'2027-01-01':[87,880,3225,'di depan pintu rumah paling selatan.'],'2027-01-19':[88,260,2405,'di teras rumah barat laut.'],'2027-02-14':[89,880,2465,'di depan pintu rumah timur laut.'],'2027-02-28':[90,1065,2835,'di kaki pohon kelapa tepi timur.'],'2027-03-08':[91,300,2867,'di bawah semak sebelah barat jalan.']};
+const tgl=i=>new Date(Date.parse(Object.keys(BONUS).find(k=>BONUS[k][0]===i)||'2026-12-30')+(Object.values(BONUS).some(v=>v[0]===i)?0:(i==92?88:i))*864e5).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const isi=i=>i=='u'?SURAT:(SURAT93[i]||'Surat '+(i+1)+' masih dalam perjalanan.').replace(/^Surat \d+/,'Surat '+tgl(i));
+function kasih(){const dn=Math.round((Date.parse(day)-Date.parse('2026-12-30'))/864e5);if(dn<0||dn>88)return;const i=dn==87?'u':dn==88?92:dn;if(!got.includes(i)){got.push(i);save()}amplop(i)}
+function kotak(){cur=-1;joy=null;keys={};$('mid').innerHTML='<h2>📮 Kotak surat</h2>'+(got.length?got.map(i=>'<button onclick="baca('+(i=='u'?"'u'":i)+')">'+(i=='u'?'Surat ulang tahun':'Surat '+tgl(i))+'</button> ').join(''):'<p>Belum ada surat.</p>')+'<p><button onclick="tutup()">Tutup</button></p>';$('mid').hidden=false}
+function baca(i){$('mid').innerHTML='<p style="white-space:pre-line;text-align:left">'+isi(i)+'</p><button onclick="kotak()">Kembali</button>';$('mid').hidden=false}
+function amplop(i){cur=i;joy=null;keys={};$('mid').innerHTML='<div style="font-size:64px">✉️</div><p>'+(i>86&&i<92?'Kamu menemukan surat tersembunyi!':'Insinyur memberimu sebuah amplop.')+'</p><button onclick="surat()">Buka amplop</button>';$('mid').hidden=false}
+function surat(){$('mid').innerHTML='<p style="white-space:pre-line;text-align:left">'+isi(cur)+'</p><button onclick="tutup()">Tutup surat</button>';$('mid').hidden=false}
+let ok='';
+function tutup(){const b=BONUS[day],dn=Math.round((Date.parse(day)-Date.parse('2026-12-30'))/864e5);if(b&&ok!=day&&!got.includes(b[0])&&cur===dn&&got.includes(dn)){$('mid').innerHTML='<h2>💌 Misi tambahan</h2><p>Ada satu surat lagi yang tersembunyi hari ini. Mau mencarinya?</p><button onclick="terima()">Ya, terima</button> <button onclick="cur=-1;tutup()">Nanti saja</button>';$('mid').hidden=false;return}$('mid').hidden=true}
+function terima(){ok=day;save();$('mid').hidden=true;say('Fareh','Baik, aku cari surat itu!')}
+function start(){reset();run=1;$('mid').hidden=true;say('Fareh','Irfi ada di seberang. Coba tanya warga dulu.')}
+$('go').onclick=start;
+$('act').onclick=()=>{if(touch<0&&Math.hypot(p.x-300,p.y-2060)<50){kotak();return}if(touch<0&&Math.hypot(p.x-430,p.y-2060)<80){view=1;joy=null;keys={};say('Fareh','Itu Irfi! Dia melambai dari seberang.');return}const n=npc[touch];if(!n){if(built>=TOTAL){if(day==END&&!got.includes(92)){kasih();return}fly=.01;joy=null;say('Fareh','Irfi, aku datang!')}else if(bag){built+=bag;bag=0;save();hud();kasih();say('Insinyur',built>=TOTAL?'Pesawatnya jadi! Tekan tombol untuk terbang.':'Bagiannya sudah kupasang. Bawa lagi besok, ya.')}else if(last==day)kasih();else say('Insinyur','Pesawatmu sudah '+built+' dari '+TOTAL+' bagian. Bawakan yang hari ini.');tone(523,.12,.8);return}if(n.knows&&flowers.length&&!flowers[0].got){heard=1;say(n.name,'Aku tahu! '+clue)}else say(n.name,n.knows?'Bagian hari ini sudah kamu temukan. Besok cari aku lagi.':n.chat);tone(660,.08,.2)};
+$('tp').onclick=()=>{view=0;joy=null};
+c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);joy={x:e.clientX,y:e.clientY,dx:0,dy:0}};
+c.onpointermove=e=>{if(!joy)return;let x=(e.clientX-joy.x)/45,y=(e.clientY-joy.y)/45,m=Math.max(1,Math.hypot(x,y));joy.dx=x/m;joy.dy=y/m};
+c.onpointerup=c.onpointercancel=()=>joy=null;
+onkeydown=e=>keys[e.key.toLowerCase()]=1;onkeyup=e=>keys[e.key.toLowerCase()]=0;onblur=()=>{keys={};joy=null};
+onresize=resize;resize();reset();
+let prev=0;requestAnimationFrame(function f(n){const dt=Math.min(.05,(n-prev)/1000);prev=n;update(dt);draw();requestAnimationFrame(f)});
+</script></body></html>
